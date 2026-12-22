@@ -49,7 +49,7 @@ def test_the_build_registers_the_expected_route_surface(routes, layout: AppLayou
     them must not slip through because a floor was set low enough to
     accommodate it.
     """
-    assert len(routes) == 139, "\n".join(_ids(routes))
+    assert len(routes) == 144, "\n".join(_ids(routes))
 
     methods = sorted({m for r in routes for m in r.methods})
     assert methods == ["GET", "POST"], methods
@@ -84,10 +84,21 @@ def test_the_build_registers_the_expected_route_surface(routes, layout: AppLayou
     #                      that archive's Code/ was the previous build's
     #                      and still registered it.  This one ships the
     #                      binary's own source, so the count caught up.
+    #
+    # And Build_20261221 five more, 139 -> 144:
+    #
+    #   networks 17 -> 18  GET /api/networks/page: the result tabs' 500-row
+    #                      pages, sorting and Load All (the developers'
+    #                      notes of Dec 18 and Dec 21 2026).
+    #   code_lookup_backend  0 -> 4  a new form, Code Tables Look-up:
+    #                      /LookAtCodeTables and /api/codetables/{list,
+    #                      data,codebook}.  Its file is not *_form_backend.go,
+    #                      hence the name.  No release note mentions it.
     assert per_form == {
         "associations": 8, "assocpairs": 10, "browser": 14,
-        "cbdb_navigation_backend": 5, "entry": 9, "groupdata": 8,
-        "indexaddr": 5, "kinship": 15, "main": 9, "networks": 17,
+        "cbdb_navigation_backend": 5, "code_lookup_backend": 4,
+        "entry": 9, "groupdata": 8,
+        "indexaddr": 5, "kinship": 15, "main": 9, "networks": 18,
         "office": 8, "places": 10, "qbe_handlers": 3, "status": 10,
         "texts": 8,
     }, per_form

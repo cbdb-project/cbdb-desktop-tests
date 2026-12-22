@@ -47,8 +47,9 @@ CONVENTION = {"english": "_ENG", "traditional": "_CHN-T",
 
 #: Pages with a Help button on Build_20261124: the twelve forms plus the
 #: Query Builder.  Exact, so a page that gains or loses the button fails
-#: here and is read (AGENTS.md, operating principle 5).
-HELP_BUTTON_PAGES = 13
+#: here and is read (AGENTS.md, operating principle 5).  14 on
+#: Build_20261221, whose new Code Tables Look-up form has one.
+HELP_BUTTON_PAGES = 14
 
 _MAP = re.compile(r"const\s+(HELP_FILES|USERS_GUIDE_FILES)\s*=\s*\{(.*?)\}",
                   re.S)

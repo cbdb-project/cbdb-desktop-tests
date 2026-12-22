@@ -65,7 +65,8 @@ import pytest
 
 from cbdb_desktop.app import CbdbApp
 from cbdb_desktop.defects import KnownShippedDefect
-from cbdb_desktop.forms import STORE_RESET, WORKING_LIST_RESETS
+from cbdb_desktop.forms import (STORE_RESET, WORKING_LIST_RESETS,
+                                 complete_network_result)
 from cbdb_desktop.gosource import SHARED, form_of, strip_comments
 from cbdb_desktop.routes import all_routes
 
@@ -192,6 +193,19 @@ _SMALLEST_QUERY = {
 }
 
 
+def _whole(app: CbdbApp, *, form: str, body: dict) -> dict:
+    """The form's query answer, with Networks' later pages fetched.
+
+    Networks returns its first page per tab since Build_20261221; a
+    superset or a count read off the first page alone would quietly
+    stop being one on a large network.
+    """
+    answer = app.json("POST", f"/api/{form}/query", json=body)
+    if form == "networks":
+        complete_network_result(app, answer)
+    return answer
+
+
 def _people_the_query_reaches(app: CbdbApp, form: str) -> set[int]:
     """Who the form's own smallest query finds, from its working list.
 
@@ -201,14 +215,14 @@ def _people_the_query_reaches(app: CbdbApp, form: str) -> set[int]:
     it gives when asked to expand from them.
     """
     body, key = _SMALLEST_QUERY[form]
-    answer = app.json("POST", f"/api/{form}/query", json=body)
+    answer = _whole(app, form=form, body=body)
     return {row["personId"] for row in answer[key]}
 
 
 def _run_a_query(app: CbdbApp, form: str) -> int:
     """Run the form's own query and return how many people it found."""
     body, key = _SMALLEST_QUERY[form]
-    answer = app.json("POST", f"/api/{form}/query", json=body)
+    answer = _whole(app, form=form, body=body)
     return len({row["personId"] for row in answer[key]})
 
 
@@ -264,7 +278,7 @@ def test_what_one_form_stores_another_form_recalls(
     # enough: substituting anybody would drop a traveller out of it.
     body, key = _SMALLEST_QUERY["networks"]
     reached = {row["personId"]
-               for row in app.json("POST", "/api/networks/query", json=body)[key]}
+               for row in _whole(app, form="networks", body=body)[key]}
     missing = sorted(set(travellers) - reached)
     assert not missing, (
         f"{form} stored {travellers} and querying from what Networks "
@@ -796,7 +810,7 @@ def test_importing_the_same_person_twice_imports_one_person(
         app.post("/api/networks/import-people", json={"personIds": ids})
         listed = _working_list_size(app, "networks")
         body, key = _SMALLEST_QUERY["networks"]
-        rows = app.json("POST", "/api/networks/query", json=body)[key]
+        rows = _whole(app, form="networks", body=body)[key]
         return listed, [row["personId"] for row in rows]
 
     once_listed, once_people = load_and_query([person])

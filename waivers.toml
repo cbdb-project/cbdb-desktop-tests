@@ -142,36 +142,39 @@ agreed_on = 2026-10-29
 # rather than filed.  Extended 2026-11-24 on that precedent.
 
 [test_traditional_and_simplified_say_the_same_thing]
-params    = ["qbe", "index_addr"]
+params    = ["qbe", "index_addr", "code_lookup"]
 raises    = "KnownShippedDefect"
-reason    = "Agreed 2026-10-29: the Query Builder's Traditional and Simplified texts are localised separately for Taiwan and mainland readers; the 13 remaining differences are idiomatic phrasing, not different meanings.  Extended 2026-11-24 to the Index Address form, translated on the same convention, whose one difference is 與/和."
-reason_zh = "2026-10-29 協商：查詢建構器的繁體與簡體文字分別為台灣與大陸讀者在地化；剩下的 13 處差異是各自道地的措辭，意思並無不同。2026-11-24 依同一原則延伸至指數地址表單：它以相同慣例翻譯，唯一的差異是「與／和」。"
+reason    = "Agreed 2026-10-29: the Query Builder's Traditional and Simplified texts are localised separately for Taiwan and mainland readers; the 13 remaining differences are idiomatic phrasing, not different meanings.  Extended 2026-11-24 to the Index Address form, translated on the same convention, whose one difference is 與/和.  Extended 2026-12-22 to Build_20261221's new Code Tables Look-up form, on the same convention, whose one difference is 亦/也 in its search hint."
+reason_zh = "2026-10-29 協商：查詢建構器的繁體與簡體文字分別為台灣與大陸讀者在地化；剩下的 13 處差異是各自道地的措辭，意思並無不同。2026-11-24 依同一原則延伸至指數地址表單：它以相同慣例翻譯，唯一的差異是「與／和」。2026-12-22 再延伸至 Build_20261221 新增的代碼表查詢表單：同一慣例，唯一的差異是搜尋提示中的「亦／也」。"
 agreed_by = "maintainer"
 agreed_on = 2026-10-29
 
 
-# --- The packaging 7z's cbdb.exe ---------------------------------------------
+# --- The result grids' Chinese column names --------------------------------
 #
-# CBDB-Desktop_Build_<date>.7z is the packaging bundle; what is distributed
-# is dist/CBDB-Desktop-win-x64.zip (and the two macOS archives) beside it
-# (the maintainer, 2026-11-24).  On Build_20261124 the 7z carries the
-# Go source with the Kinship fix for a distance limit of 0 and, still, the
-# cbdb.exe every build since 20261021 has shipped (SHA-256 19a72c9a...),
-# which replaces a 0 with a default.  The dist binary (SHA-256
-# 065d3da0..., 2026-11-24) passes both tests below on the same database.
-# The tests keep running against the 7z: the day it carries a rebuilt
-# binary they pass, and the unexpected pass retires these entries.
+# Every result grid pairs an English column with a Chinese one -- Source /
+# 出處, AddrName / 指數地址 -- written into the page's JavaScript and
+# translated by neither language switch; the Chinese header heads a
+# column of CBDB's own text, which is Traditional.  Build_20261221's
+# Texts page drew one before a query (its static header gained 出處),
+# which is how the screen check saw it; the source check then found the
+# same on ten pages.  The maintainer ruled on 2026-12-22 to accept the
+# headers (and Places' 多項, a value written into a Chinese data column)
+# as the grids' convention, and to report the reader-facing phrases --
+# [多選], [全部所濾], (搜尋) -- which are filed, not waived.
 
-[test_a_zero_limit_admits_no_step_of_its_kind]
+[test_no_grid_header_is_written_in_traditional_only]
+params    = ["association_pairs", "associations", "entry", "group_data", "kinship", "networks", "office", "places", "status", "texts"]
 raises    = "KnownShippedDefect"
-reason    = "Agreed 2026-11-24: the 7z is the packaging bundle, not the distribution.  Its cbdb.exe predates the Kinship fix for a 0 distance limit; the distributed dist/CBDB-Desktop-win-x64.zip binary has it and passes this test."
-reason_zh = "2026-11-24 協商：7z 只是封裝用的檔案，不是發行版。其中的 cbdb.exe 早於親屬表單「距離上限為 0」的修正；實際發行的 dist/CBDB-Desktop-win-x64.zip 中的執行檔已包含修正，並通過此測試。"
+reason    = "Agreed 2026-12-22: the result grids pair a fixed English column name with a fixed Chinese one over CBDB's Traditional data, on every form; the Chinese column names staying in Traditional under 简 is that convention, not a translation error."
+reason_zh = "2026-12-22 協商：各表單的結果表格都以固定的英文欄名搭配固定的中文欄名，其下是 CBDB 的繁體資料；選「简」時中文欄名仍為繁體，是這個慣例，不是翻譯錯誤。"
 agreed_by = "maintainer"
-agreed_on = 2026-11-24
+agreed_on = 2026-12-22
 
-[test_with_every_limit_zero_no_relative_is_any_step_away]
+[test_each_chinese_language_shows_only_its_own_script]
+params    = ["texts"]
 raises    = "KnownShippedDefect"
-reason    = "The same agreement: the 7z's cbdb.exe predates the fix; the distributed binary passes."
-reason_zh = "同一項協商：7z 中的 cbdb.exe 早於修正；實際發行的執行檔通過此測試。"
+reason    = "The same agreement, seen on screen: the Texts page's static result header shows the 出處 column name before any query (new in Build_20261221)."
+reason_zh = "同一項協商，在畫面上看到的情形：典籍頁面在查詢前顯示的結果表頭有「出處」欄名（Build_20261221 新增）。"
 agreed_by = "maintainer"
-agreed_on = 2026-11-24
+agreed_on = 2026-12-22

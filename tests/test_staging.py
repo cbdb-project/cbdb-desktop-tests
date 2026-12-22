@@ -51,7 +51,10 @@ from cbdb_desktop.staging import (
 EXPECTED_GO_SOURCES = {
     "associations_form_backend.go", "assocpairs_form_backend.go",
     "browser_form_backend.go", "cbdb_navigation_backend.go",
-    "cbdb_shared_utils.go", "entry_form_backend.go",
+    "cbdb_shared_utils.go",
+    # Build_20261221: the Code Tables Look-up form (/LookAtCodeTables).
+    "code_lookup_backend.go",
+    "entry_form_backend.go",
     "groupdata_form_backend.go", "indexaddr_form_backend.go",
     # 20260925: the single-instance lock main.go takes on the database.
     # Driven by test_sessions.py's second-instance test.
@@ -68,7 +71,9 @@ EXPECTED_GO_SOURCES = {
 # is the point, so the set is pinned.  (QBE is checked separately: it is
 # the one page not nested as <form>/index.html.)
 EXPECTED_FORM_TEMPLATES = {
-    "association_pairs", "associations", "browser", "entry", "group_data",
+    "association_pairs", "associations", "browser",
+    "code_lookup",          # Build_20261221
+    "entry", "group_data",
     "index_addr", "kinship", "navigation", "networks", "office", "places",
     "status", "texts",
 }
@@ -1243,10 +1248,11 @@ def test_distribution_ships_the_expected_pieces(layout: AppLayout):
     ], pickers
 
 
-#: A template that was saved with the date in its name and shipped next
-#: to the live one: ``entry.index.20260906.html``, ``qbe.20260827.html``,
-#: ``address_picker.20260729.html``.
-_DATED_WORKING_COPY = re.compile(r"\.\d{8}\.html$")
+#: A file that was saved with the date in its name and shipped next to
+#: the live one: ``entry.index.20260906.html``, ``qbe.20260827.html``,
+#: ``address_picker.20260729.html`` -- and, from Build_20261221, a dated
+#: copy of a Go source, ``kinship_form_backend.20261123.go.txt``.
+_DATED_WORKING_COPY = re.compile(r"\.\d{8}\.(?:html|go|go\.txt)$")
 
 
 def test_the_distribution_ships_no_dated_working_copies(config):
@@ -1277,7 +1283,8 @@ def test_the_distribution_ships_no_dated_working_copies(config):
     if dated:
         raise KnownShippedDefect(
             f"{len(dated)} of the archive's {len(names)} members are dated "
-            f"working copies of templates, shipped beside the live file: "
+            f"working copies of templates or sources, shipped beside the "
+            f"live file: "
             f"{dated}")
 
 

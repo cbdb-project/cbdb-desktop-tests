@@ -48,18 +48,30 @@ This repo runs that binary and asks it questions over HTTP. It exists to
 catch what a data refresh or a rebuild breaks, and to hand the CBDB team
 a report they can act on.
 
-**Current state: 1619 tests collected against
-`CBDB-Desktop_Build_20261124.7z`** (last canonical run: 1414 passed,
-0 failed, 181 skipped, 24 waived).  That build changed the Kinship
-source so a distance limit of 0 means "none" -- and shipped it beside an
-unrebuilt `cbdb.exe` in the 7z.  **The 7z is the packaging bundle; the
-distribution is `dist/CBDB-Desktop-win-x64.zip` beside it** (the
-maintainer, 2026-11-24), whose binary passes, so that finding is waived.
-Check the dist binary before filing anything about the 7z's.  It also
-added a Help button to every form (`test_help_files.py`), translated
-Index Address, and moved the notes into `Revision Documentation/`, whose
-User's Guide file names push staged paths past Windows' 260 characters
--- `archives.long_path` is why staging still works.
+**Current state: 1688 tests collected against
+`CBDB-Desktop_Build_20261221.7z`** (assessed 2026-12-22; last canonical
+run: 1468 passed, 9 failed -- the three filed findings -- 180 skipped,
+31 waived; endpoint coverage 108 of 108, nothing excused).  That build's 7z carries a
+rebuilt `cbdb.exe` with the Kinship zero-limit fix -- and `dist/` beside
+it was *not* refreshed (still 2026-11-24), so "check the dist binary"
+means first checking which of the two is newer.  It added a form no
+note mentions, **Code Tables Look-up** (`/LookAtCodeTables`,
+`code_lookup_backend.go`; `test_code_lookup.py`), whose codebook is a
+GET that streams an `.xlsx` -- the first export the name-based export
+gate could not see, hence `exports.STANDALONE_EXPORTS` and the
+Content-Disposition scan.  And it pages the Networks result 500 rows a
+tab (`/api/networks/page`, Load All): **a Networks query now returns a
+sample** on any large network, so every reader of its records goes
+through `forms.complete_network_result`.
+
+Two instrument bugs that round found, worth knowing as shapes: a `/*`
+inside a `//` comment (`"./Templates/*.html"`) made the two-regex Go
+comment stripper blank 580 lines, so the provenance gate reported
+declared functions as binary-only (`gosource.strip_comments` is now one
+string-aware pass); and an unclosed quote in a page's regex literal
+kept `i18n._blank_comments` "inside a string" across lines.  When a
+source-reading gate reports something the source plainly contains,
+suspect the stripper first.
 
 The paragraph below describes Build_20261028's round.  That build's
 `cbdb.exe` and `cbdb.db` are byte-identical to 20261021's; it changed
@@ -960,8 +972,8 @@ named test, and re-deriving it costs an hour.
   (`buildCleanRanks` drops repeats before any of them runs). Same
   observable result, which is why the test did not change.
 - `ZZ_KIN_LIST_TMP` is declared with 3 columns in the Networks backend
-  and 32 in the Kinship backend. Latent, not live: the table ships with
-  all 32 and `CREATE TABLE IF NOT EXISTS` is a no-op, so nothing is
+  and 33 in the Kinship backend. Latent, not live: the table ships with
+  all 33 and `CREATE TABLE IF NOT EXISTS` is a no-op, so nothing is
   broken today. It would bite on the first database that did not
   already have the table. Pinned in `test_scratch_tables.py`, worth
   mentioning to the developers, not worth a P-band in a report of

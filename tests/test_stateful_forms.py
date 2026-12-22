@@ -47,7 +47,8 @@ from cbdb_desktop import gosource
 from cbdb_desktop.app import CbdbApp
 from cbdb_desktop.defects import KnownShippedDefect
 from cbdb_desktop.exports import delivered_files
-from cbdb_desktop.forms import STORE_RESET, WORKING_LIST_RESETS
+from cbdb_desktop.forms import (NETWORK_TABS, STORE_RESET, WORKING_LIST_RESETS,
+                                 complete_network_result)
 from cbdb_desktop.subjects import SUBJECT
 
 pytestmark = pytest.mark.app
@@ -132,11 +133,15 @@ def test_a_fresh_install_starts_with_no_working_state(app: CbdbApp, sqlite_conn)
         if count:
             populated[name] = count
 
-    assert not populated, (
-        f"{len(populated)} scratch tables in the shipped database hold a "
-        f"previous session's work: {dict(sorted(populated.items())[:6])}.  "
-        "The release was assembled from a working copy rather than from a "
-        "database built through the provisioning pipeline.")
+    # Raised rather than asserted (Build_20261221): the shape is a known
+    # one, so the report can call it confirmed rather than inconclusive.
+    if populated:
+        raise KnownShippedDefect(
+            f"{len(populated)} scratch tables in the shipped database hold "
+            f"a previous session's work: "
+            f"{dict(sorted(populated.items())[:6])}.  The release was "
+            "assembled from a working copy rather than from a database "
+            "built through the provisioning pipeline.")
 
 
 # ---------------------------------------------------------------------------
@@ -796,9 +801,14 @@ def test_a_networks_query_returns_a_bounded_graph(app: CbdbApp, egos,
         "maxLoop": 1, "maxNodeDist": 1,
         "kinParam": True, "maxUp": 1, "maxDwn": 1, "maxCol": 1, "maxMar": 1})
 
-    assert set(payload) == {"edgeRecords", "nodeRecords", "aggRecords"}
-    for key in payload:
-        assert isinstance(payload[key], list), key
+    # The first page of each tab and each tab's total (paged since
+    # Build_20261221); the whole result is fetched before it is judged.
+    assert set(payload) == {"edgeRecords", "nodeRecords", "aggRecords",
+                            "edgeTotal", "nodeTotal", "aggTotal"}
+    for records, total, _tab in NETWORK_TABS:
+        assert isinstance(payload[records], list), records
+        assert isinstance(payload[total], int), total
+    complete_network_result(app, payload)
 
     edges = payload["edgeRecords"]
     # Node records describe one person each; edges carry both endpoints.
@@ -920,7 +930,7 @@ def _network_nodes_raw(app: CbdbApp, ego: int, **extra) -> list[dict]:
                                   **extra))
     if response.status_code != 200:
         return []
-    return response.json()["nodeRecords"]
+    return complete_network_result(app, response.json())["nodeRecords"]
 
 
 def _network_dynasties(app: CbdbApp, ego: int, **extra) -> tuple[int, set]:
@@ -936,7 +946,7 @@ def _network_dynasties(app: CbdbApp, ego: int, **extra) -> tuple[int, set]:
                                   **extra))
     if response.status_code != 200:
         return -1, set()
-    nodes = response.json()["nodeRecords"]
+    nodes = complete_network_result(app, response.json())["nodeRecords"]
     return (len({row["personId"] for row in nodes}),
             {row.get("dy") for row in nodes
              if row.get("personId") != ego})

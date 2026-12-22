@@ -630,97 +630,6 @@ _DEFECTS: tuple[Defect, ...] = (
         tests=("test_an_export_produces_a_well_formed_file",),
     ),
     Defect(
-        key="CBDB-D-009",
-        priority="P0", severity="high", origin="release",
-        title="The Kinship fix for a distance limit of 0 is in the shipped "
-              "source but not in the shipped cbdb.exe, which is still the "
-              "binary every build since 20261021 has carried",
-        title_zh="親屬表單「距離上限為 0」的修正只在釋出的原始碼中，不在釋出的 "
-                 "cbdb.exe 中——後者仍是 20261021 以來每個版本附帶的同一個執行檔",
-        area="Kinship form (/LookAtKinship): /api/kinship/query; the "
-             "archive's cbdb.exe",
-        area_zh="親屬表單（/LookAtKinship）的 /api/kinship/query；壓縮檔中的 "
-                "cbdb.exe",
-        summary="Build_20261124 ships a `Code/kinship_form_backend.go` whose "
-                "`handleQuery` uses the four distance limits exactly as "
-                "sent, so that 0 means \"no steps of this kind\".  The "
-                "`cbdb.exe` in the same archive was not rebuilt from it: it "
-                "is byte-identical (SHA-256 19a72c9a…) to the binary in "
-                "20261021, 20261028 and 20261102, and it still replaces a 0 "
-                "with 2 (ancestors, descendants) or 1 (collateral, "
-                "marriage).  The `cbdb.exe` dated 2026-11-23 that sits "
-                "beside the archive in the release folder (SHA-256 "
-                "d5b57260…) does honour 0: every test below passes against "
-                "it.  So does the binary actually distributed, in "
-                "dist/CBDB-Desktop-win-x64.zip (SHA-256 065d3da0…, "
-                "2026-11-24): the 7z is the packaging bundle, and the "
-                "maintainer waived this on 2026-11-24 on that basis.",
-        summary_zh="Build_20261124 附帶的 `Code/kinship_form_backend.go` 中，"
-                   "`handleQuery` 會照送來的值使用四個距離上限，0 表示「不走這一類"
-                   "的步數」。但同一個壓縮檔裡的 `cbdb.exe` 並沒有用這份原始碼重新"
-                   "建置：它與 20261021、20261028、20261102 的執行檔逐位元組相同"
-                   "（SHA-256 19a72c9a…），仍把 0 換成 2（先世、後世）或 1（旁系、"
-                   "姻親）。發行資料夾中壓縮檔旁、日期為 2026-11-23 的 `cbdb.exe`"
-                   "（SHA-256 d5b57260…）則會遵守 0：以下測試對它全部通過。實際"
-                   "發行的 dist/CBDB-Desktop-win-x64.zip 中的執行檔（SHA-256 "
-                   "065d3da0…，2026-11-24）同樣通過：7z 只是封裝用的檔案，維護者"
-                   "已於 2026-11-24 據此豁免。",
-        evidence="`test_a_zero_limit_admits_no_step_of_its_kind` sets each "
-                 "limit to 0 with the other three at 2 and checks the step "
-                 "counts every returned relative carries; "
-                 "`test_with_every_limit_zero_no_relative_is_any_step_away` "
-                 "sets all four to 0.  Against the archive's binary all five "
-                 "fail: for person 14, 150 of 174 relatives are ancestors "
-                 "with maxUp=0, and with every limit at 0, 85 of 86 "
-                 "relatives are still steps away.  Against the 2026-11-23 "
-                 "binary all five pass on the same database.  "
-                 "`test_the_shipped_source_is_the_source_of_the_shipped_"
-                 "binary` cannot see this: it compares function names, and "
-                 "this fix removed lines inside a function, not a function.",
-        evidence_zh="`test_a_zero_limit_admits_no_step_of_its_kind` 把其中一個"
-                    "上限設為 0、其餘三個設為 2，檢查每位回傳親屬所帶的步數；"
-                    "`test_with_every_limit_zero_no_relative_is_any_step_away` "
-                    "把四個都設為 0。對壓縮檔中的執行檔，五個測試全部失敗：以人物 "
-                    "14 為例，maxUp=0 時 174 位親屬中有 150 位是先世；四個上限都"
-                    "為 0 時，86 位中仍有 85 位與本人相隔若干步。對 2026-11-23 的"
-                    "執行檔，在同一個資料庫上五個全部通過。"
-                    "`test_the_shipped_source_is_the_source_of_the_shipped_"
-                    "binary` 看不出這個問題：它比對的是函式名稱，而這次修正刪除的"
-                    "是函式內的幾行，不是函式。",
-        impact="A historian who types 0 into Max Ancestor Generations (先世"
-               "值≤) to leave out ancestors gets two generations of them, "
-               "and nothing on the page says the 0 was replaced.  Anyone "
-               "reading the shipped source to check the behaviour is told "
-               "the opposite of what the program does.",
-        impact_zh="研究者在「先世值≤」輸入 0 以排除先世，卻得到兩代先世，頁面上也"
-                  "沒有任何提示說明 0 已被替換。閱讀釋出原始碼來確認行為的人，"
-                  "看到的正好與程式實際的行為相反。",
-        fix="Rebuild cbdb.exe from the shipped Code/ (or ship the "
-            "2026-11-23 binary already beside the archive) and repackage.",
-        fix_zh="以釋出的 Code/ 重新建置 cbdb.exe（或直接改用壓縮檔旁已有的 "
-               "2026-11-23 執行檔），再重新封裝。",
-        steps=(
-            "Open Kinship, choose a person with parents in CBDB, and set "
-            "Max Ancestor Generations to 0.",
-            "Run the query: parents and grandparents are listed.",
-        ),
-        steps_zh=(
-            "開啟親屬表單，選擇一位在 CBDB 中有父母記錄的人物，把「先世值≤」"
-            "設為 0。",
-            "執行查詢：結果中仍列出父母與祖父母。",
-        ),
-        source=(
-            "Code/kinship_form_backend.go:747 (the source: 0 is used as "
-            "sent)",
-            "Code/kinship_form_backend.go:1010 (where the limits cut the "
-            "traversal)",
-            "Templates/kinship/index.html:55 (the page accepts 0: min=\"0\")",
-            "cbdb.exe",
-        ),
-        tests=("test_a_zero_limit_admits_no_step_of_its_kind",
-               "test_with_every_limit_zero_no_relative_is_any_step_away"),
-    ),
-    Defect(
         key="CBDB-D-010",
         priority="P6", severity="low", origin="software",
         title="The newly translated Index Address form joins the two ranks "
@@ -741,7 +650,9 @@ _DEFECTS: tuple[Defect, ...] = (
                 "as a choice made separately in each column rather than a "
                 "regional term.  The smallest possible finding: if the "
                 "maintainer rules it regional, a line in "
-                "docs/labels/regional_terms.tsv retires it.",
+                "docs/labels/regional_terms.tsv retires it.  Build_20261221's "
+                "new Code Tables Look-up form, on the same convention, has "
+                "one such difference too: 亦/也 in its search hint.",
         summary_zh="Build_20261124 首次翻譯指數地址表單。所有標籤的繁體與簡體"
                    "現在都說同一件事，只有一個例外：「The same address type is "
                    "used in ranks {a} and {b}」在繁體中是「排名 {a} 與排名 {b} …」，"
@@ -749,7 +660,9 @@ _DEFECTS: tuple[Defect, ...] = (
                    "採用台灣用語、簡體採用大陸用語；「與／和」不在它列出的詞對之中，"
                    "而且兩岸都同時使用這兩個字，因此看起來是兩欄各自選詞，而不是"
                    "地區用語差異。這是最小的一類問題：若維護者判定屬地區用語，在 "
-                   "docs/labels/regional_terms.tsv 加一行即可撤銷。",
+                   "docs/labels/regional_terms.tsv 加一行即可撤銷。Build_20261221 新增的"
+                   "代碼表查詢表單採用同一慣例，也有一處這樣的差異：搜尋提示中的"
+                   "「亦／也」。",
         evidence="`test_traditional_and_simplified_say_the_same_thing` "
                  "reduces both to Simplified, allowing OpenCC's "
                  "Taiwan/mainland phrase tables and the pairs in "
@@ -786,6 +699,229 @@ _DEFECTS: tuple[Defect, ...] = (
             "Templates/index_addr/index.html:125 (the stated convention)",
         ),
         tests=("test_traditional_and_simplified_say_the_same_thing",),
+    ),
+    Defect(
+        key="CBDB-D-011",
+        priority="P3", severity="low", origin="release",
+        title="The shipped database holds a developer's Networks session: "
+              "Su Shi's network at node distance 2, 17,898 edges and 4,158 "
+              "people, in five scratch tables",
+        title_zh="釋出的資料庫中留有開發者的一次網絡表單工作階段：蘇軾在節點距離 2 "
+                 "的網絡，共 17,898 條邊、4,158 人，存在五個暫存表中",
+        area="Data/CBDB.db: ZZ_SN_NETWORK, ZZ_SP_NETWORK, "
+             "ZZ_SOCIAL_NETWORK_AGGREGATE, ZZ_NETWORK_LIST, ZZ_SIP_NETWORK",
+        area_zh="釋出的資料庫（Data/CBDB.db）中網絡表單的五個暫存表",
+        summary="A fresh install should start with every scratch table "
+                "empty, and Build_20261124's did.  Build_20261221's database "
+                "has five of the Networks form's tables filled: 17,898 edges "
+                "(ZZ_SN_NETWORK), 4,158 people at node distance up to 2 "
+                "(ZZ_SP_NETWORK), 12,465 aggregate rows, 16,123 working-list "
+                "rows, and one selected person, 3767 Su Shi 蘇軾.  That is "
+                "the query the developers' own note for this build asks "
+                "testers to run (\"Su Shi at distance 2\"), so the database "
+                "was packaged from the copy it was tried on rather than "
+                "from a clean build.",
+        summary_zh="全新安裝時所有暫存表都應是空的，Build_20261124 也確實如此。"
+                   "Build_20261221 的資料庫卻有五個網絡表單的表留有資料："
+                   "17,898 條邊（ZZ_SN_NETWORK）、4,158 位節點距離最多為 2 的人物"
+                   "（ZZ_SP_NETWORK）、12,465 列彙總、16,123 列工作清單，以及一位"
+                   "已選人物：3767 蘇軾 Su Shi。這正是開發者為本版所寫說明中請測試者"
+                   "執行的查詢（「Su Shi at distance 2」），因此資料庫是從試跑過該查詢"
+                   "的那份副本封裝的，而不是由乾淨的建置產生。",
+        evidence="`test_a_fresh_install_starts_with_no_working_state` reads "
+                 "the staged master and finds {'ZZ_NETWORK_LIST': 16123, "
+                 "'ZZ_SIP_NETWORK': 1, 'ZZ_SN_NETWORK': 17898, "
+                 "'ZZ_SOCIAL_NETWORK_AGGREGATE': 12465, 'ZZ_SP_NETWORK': "
+                 "4158}; all five are 0 in Build_20261124's database.  "
+                 "Driven on a copy (my probe): with no person chosen and no "
+                 "query run, GET /api/networks/page serves the 17,898 edges, "
+                 "and POST /api/networks/export-results returns a ZIP whose "
+                 "Networks_UTF8.tsv (6.1 MB) and NetworkPeople_UTF8.tsv "
+                 "begin with Su Shi.  The page's own export buttons stay "
+                 "disabled until the user's query, which replaces the "
+                 "tables, so no reader of the page reaches it.",
+        evidence_zh="`test_a_fresh_install_starts_with_no_working_state` 讀取"
+                    "暫存的主資料庫，得到 {'ZZ_NETWORK_LIST': 16123, "
+                    "'ZZ_SIP_NETWORK': 1, 'ZZ_SN_NETWORK': 17898, "
+                    "'ZZ_SOCIAL_NETWORK_AGGREGATE': 12465, 'ZZ_SP_NETWORK': "
+                    "4158}；在 Build_20261124 的資料庫中五個都是 0。在副本上實際"
+                    "操作（本輪的探測）：未選人物、未執行查詢時，GET "
+                    "/api/networks/page 就會回傳這 17,898 條邊，POST "
+                    "/api/networks/export-results 回傳的 ZIP 中，"
+                    "Networks_UTF8.tsv（6.1 MB）與 NetworkPeople_UTF8.tsv 都以"
+                    "蘇軾開頭。頁面上的匯出按鈕在使用者自己的查詢之前都是停用的，"
+                    "而查詢會取代這些表，所以透過頁面操作的使用者碰不到這些資料。",
+        impact="Nothing a historian sees through the pages.  It is "
+               "someone else's result inside every copy of the release, "
+               "served to anything that calls the API before a query, and "
+               "a sign the database was not produced by the build pipeline "
+               "-- which is what every other assurance about it rests on.",
+        impact_zh="透過頁面操作的研究者看不到。但每一份釋出的副本中都帶著別人的"
+                  "查詢結果，任何在查詢前呼叫 API 的程式都會拿到它；這也表示資料庫"
+                  "不是由建置流程產生的，而關於資料庫的其他保證都以此為前提。",
+        fix="Package the database from a clean build, or empty the ZZ_* "
+            "scratch tables (and VACUUM) as the last packaging step.",
+        fix_zh="以乾淨建置的資料庫封裝，或在封裝的最後一步清空 ZZ_* 暫存表"
+               "（並執行 VACUUM）。",
+        steps=(
+            "Open Data/CBDB.db from the archive in any SQLite tool.",
+            "SELECT COUNT(*) FROM ZZ_SN_NETWORK -- 17,898; SELECT * FROM "
+            "ZZ_SIP_NETWORK -- Su Shi.",
+        ),
+        steps_zh=(
+            "用任何 SQLite 工具開啟壓縮檔中的 Data/CBDB.db。",
+            "查詢網絡邊的暫存表 ZZ_SN_NETWORK 的列數：得到 17,898；再查看已選"
+            "人物表 ZZ_SIP_NETWORK：其中是蘇軾。",
+        ),
+        source=(
+            "Data/CBDB.db",
+            "Code/networks_form_backend.go:handlePage (serves the tables "
+            "as they are)",
+            "Code/networks_form_backend.go:handleExportResults (exports "
+            "them as they are)",
+        ),
+        tests=("test_a_fresh_install_starts_with_no_working_state",),
+    ),
+    Defect(
+        key="CBDB-D-012",
+        priority="P3", severity="low", origin="release",
+        title="Five dated working copies ship beside the live files: four "
+              "page templates of 2026-11-11 and a Kinship source of "
+              "2026-11-23",
+        title_zh="五個帶日期的工作副本與正式檔案一起釋出：四個 2026-11-11 的頁面"
+                 "範本，以及一個 2026-11-23 的親屬表單原始碼",
+        area="the archive: Templates/{office,places,status,texts}/, Code/",
+        area_zh="壓縮檔中的四個表單範本資料夾與原始碼資料夾",
+        summary="Templates/office/office.index.20261111.html, "
+                "places.index.20261111.html, status.index.20261111.html and "
+                "texts.index.20261111.html sit beside each form's live "
+                "index.html, and Code/kinship_form_backend.20261123.go.txt "
+                "beside kinship_form_backend.go.  None of them is new in "
+                "this build's notes; none was in Build_20261124's archive.  "
+                "The server serves only index.html, so no page uses them.",
+        summary_zh="Templates/office/office.index.20261111.html、"
+                   "places.index.20261111.html、status.index.20261111.html 與 "
+                   "texts.index.20261111.html 分別放在各表單正式的 index.html "
+                   "旁邊，Code/kinship_form_backend.20261123.go.txt 則放在 "
+                   "kinship_form_backend.go 旁邊。本版說明沒有提到它們，"
+                   "Build_20261124 的壓縮檔中也沒有。伺服器只提供 index.html，"
+                   "所以沒有任何頁面使用它們。",
+        evidence="`test_the_distribution_ships_no_dated_working_copies` "
+                 "reads the archive's own member list (132 members) and "
+                 "names these five.  The four templates are older versions "
+                 "of the live pages: the live Texts page has the Source / "
+                 "出處 columns the 2026-11-11 copy lacks.",
+        evidence_zh="`test_the_distribution_ships_no_dated_working_copies` 讀取"
+                    "壓縮檔本身的成員清單（132 個成員），列出這五個檔案。四個範本"
+                    "是正式頁面的舊版：例如正式的典籍頁面有 Source／出處 欄位，"
+                    "2026-11-11 的副本則沒有。",
+        impact="None on what the program does.  A reader of the templates "
+               "or the source -- a contributor, or this suite before its "
+               "page list was read from the routes -- has two versions of "
+               "five files and nothing saying which is live.",
+        impact_zh="不影響程式的功能。但閱讀範本或原始碼的人——貢獻者，或在頁面清單"
+                  "改為從路由讀取之前的本測試套件——會看到五個檔案各有兩個版本，"
+                  "卻沒有任何說明指出哪一個才是正式使用的。",
+        fix="Leave dated copies out of the archive.",
+        fix_zh="封裝時不要放入帶日期的副本。",
+        steps=(
+            "List the archive: Templates/texts/ holds index.html and "
+            "texts.index.20261111.html.",
+        ),
+        steps_zh=(
+            "列出壓縮檔內容：Templates/texts/ 中同時有 index.html 與 "
+            "texts.index.20261111.html。",
+        ),
+        source=(
+            "Templates/texts/texts.index.20261111.html",
+            "Code/kinship_form_backend.20261123.go.txt",
+        ),
+        tests=("test_the_distribution_ships_no_dated_working_copies",),
+    ),
+    Defect(
+        key="CBDB-D-013",
+        priority="P6", severity="low", origin="software",
+        title="On seven forms the 简 switch cannot reach the markers the "
+              "page writes beside a selection -- [多選], [全部所濾], (搜尋), "
+              "[輸入的人名] -- so they stay in Traditional",
+        title_zh="七個表單在選取項旁寫出的標記——[多選]、[全部所濾]、(搜尋)、"
+                 "[輸入的人名]——不受「简」切換影響，始終以繁體顯示",
+        area="Associations, Entry, Networks, Office, Places, Status, Texts: "
+             "the Chinese selection boxes (place, office type, person)",
+        area_zh="社會關係、入仕、社會網絡、官職、地點、身份、典籍七個表單中，"
+                "地點、官職類別與人物的中文欄位",
+        summary="When a user selects several places, or all of a filtered "
+                "list, the page writes the selection into a pair of boxes, "
+                "English and Chinese, and marks it: `[Multi-select]` / "
+                "`[多選]`, `[All Filtered]` / `[全部所濾]`.  Office does the "
+                "same for a search (`(Search)` / `(搜尋)`), and Networks "
+                "names an imported list `[Imported List]` / `[輸入的人名]`.  "
+                "The Chinese markers are string literals in each page's "
+                "script, not entries in its translation table, so choosing "
+                "简 leaves them in Traditional -- 25 literals across seven "
+                "pages, copied form to form.  Each follows the search "
+                "text the user typed in the picker, or stands alone when "
+                "nothing was typed, so a Simplified page shows "
+                "\"[多選]\" or \"杭州 [多選]\".",
+        summary_zh="使用者選取多個地點，或選取篩選後的全部清單時，頁面會把選取結果"
+                   "寫入一組英文、中文欄位，並加上標記：`[Multi-select]`／"
+                   "`[多選]`、`[All Filtered]`／`[全部所濾]`。官職表單對搜尋也這樣"
+                   "做（`(Search)`／`(搜尋)`），社會網絡表單則把匯入的清單命名為 "
+                   "`[Imported List]`／`[輸入的人名]`。這些中文標記是各頁面腳本中的"
+                   "字串常值，而不是翻譯表中的項目，因此選擇「简」後仍為繁體——七個"
+                   "頁面共 25 處，在各表單之間複製而來。標記接在使用者於選擇器中輸入的"
+                   "搜尋文字之後；若未輸入，則單獨出現，所以簡體頁面上顯示的是"
+                   "「[多選]」或「杭州 [多選]」。",
+        evidence="`test_no_page_writes_a_traditional_only_phrase_the_switch_"
+                 "cannot_reach` reads every translated page's script, "
+                 "skips comments and the translation tables, and lists "
+                 "each string literal holding a character all three OpenCC "
+                 "conversions to Simplified change: [多選] 14 times, "
+                 "[全部所濾] 8, and (全部搜尋), (搜尋), [輸入的人名] once each.  "
+                 "Read from the source, because the browser check reads a "
+                 "page before any selection is made.  The grids' Chinese "
+                 "column names, found by the same reader, were accepted as "
+                 "a convention on 2026-12-22 and are not part of this.  "
+                 "Reproduced in Chromium (my probe): Places with 简 chosen "
+                 "-- its Run Query button reads ▶ 查询 -- and two places "
+                 "handed to handleAddressSelection, as the address picker "
+                 "does, leaves the Chinese box reading \"[多選]\", or "
+                 "\"杭州 [多選]\" with a filter typed.",
+        evidence_zh="`test_no_page_writes_a_traditional_only_phrase_the_switch_"
+                    "cannot_reach` 讀取每個已翻譯頁面的腳本，略過註解與翻譯表，"
+                    "列出所有含有「三種 OpenCC 轉簡體設定都會改變的字」的字串常值："
+                    "[多選] 14 處、[全部所濾] 8 處，(全部搜尋)、(搜尋)、[輸入的人名] "
+                    "各 1 處。之所以從原始碼讀取，是因為瀏覽器檢查是在尚未做任何選取"
+                    "時讀取頁面。同一個讀取器找到的結果表格中文欄名，已於 2026-12-22 "
+                    "接受為慣例，不在此項之內。已在 Chromium 中重現（本輪的探測）：地點"
+                    "表單選擇「简」後——其查詢按鈕顯示「▶ 查询」——像地址選擇器一樣把"
+                    "兩個地點交給 handleAddressSelection，中文地點欄位顯示「[多選]」；"
+                    "輸入篩選文字時則為「杭州 [多選]」。",
+        impact="Cosmetic: a reader who chose 简 sees 多選, 全部所濾 or 搜尋 in "
+               "Traditional in a Simplified page's selection box.",
+        impact_zh="僅影響外觀：選擇「简」的讀者，會在簡體頁面的選取欄位中看到繁體的"
+                  "「多選」、「全部所濾」或「搜尋」。",
+        fix="Move the five markers into each page's translation table (one "
+            "key each), or into the shared cbdb_language.js, and read them "
+            "from there.",
+        fix_zh="把這五個標記移入各頁面的翻譯表（各一個鍵），或移入共用的 "
+               "cbdb_language.js，再從那裡讀取。",
+        steps=(
+            "Open Places, choose 简, and pick two places in the address "
+            "picker.",
+            "The Chinese place box ends in [多選], in Traditional.",
+        ),
+        steps_zh=(
+            "開啟地點表單，選擇「简」，在地址選擇器中選取兩個地點。",
+            "中文地點欄位結尾是繁體的 [多選]。",
+        ),
+        source=(
+            "Templates/places/index.html:586",
+            "Templates/office/index.html:464 (officeTypeText)",
+            "Templates/networks/index.html:971",
+        ),
+        tests=("test_no_page_writes_a_traditional_only_phrase_the_switch_"
+               "cannot_reach",),
     ),
 )
 

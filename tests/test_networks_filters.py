@@ -63,13 +63,15 @@ which is an input.
 from __future__ import annotations
 
 import re
+from collections import Counter
 
 import pytest
 
 from cbdb_desktop import gosource
 from cbdb_desktop.app import CbdbApp
 from cbdb_desktop.defects import KnownShippedDefect
-from cbdb_desktop.forms import STORE_RESET, WORKING_LIST_RESETS
+from cbdb_desktop.forms import (NETWORK_PAGE_SIZE, NETWORK_TABS, STORE_RESET,
+                                 WORKING_LIST_RESETS, complete_network_result)
 from cbdb_desktop.subjects import SUBJECT
 
 pytestmark = pytest.mark.app
@@ -133,7 +135,7 @@ def _query(app: CbdbApp, **extra) -> dict:
     answer = app.json("POST", "/api/networks/query",
                       json=dict(_base(app), **extra))
     assert {"edgeRecords", "nodeRecords"} <= set(answer), sorted(answer)
-    return answer
+    return complete_network_result(app, answer)
 
 
 def _edges(answer: dict) -> list[dict]:
@@ -201,8 +203,14 @@ def test_unticking_both_tie_kinds_returns_no_edges(app: CbdbApp, ego):
     default when the user has selected nothing is a real shape in this
     build -- the Places page does it with its categories -- and it
     turns "I asked for nothing" into "here is everything".
+
+    Two answers are right: no edges, or a refusal.  Build_20261221
+    refuses (HTTP 400, ``networkRunCriteriaError``), the same ruling as
+    ``test_form_queries.py::test_a_query_with_nothing_selected_is_refused``.
     """
-    neither = _query(app, useKin=False, useNonKin=False)
+    neither = _nothing_or_refused(app, useKin=False, useNonKin=False)
+    if neither is None:
+        return
     edges = _edges(neither)
     if edges:
         raise KnownShippedDefect(
@@ -227,6 +235,25 @@ def _raw_query(app: CbdbApp, **extra):
     nowhere.
     """
     return app.post("/api/networks/query", json=dict(_base(app), **extra))
+
+
+def _nothing_or_refused(app: CbdbApp, **extra):
+    """The answer to a request that selects nothing, or ``None`` if refused.
+
+    A refusal is an HTTP 400 that says why -- the page shows the text.
+    Anything else that is not a 200 (a 500, a bare 400) is not one of
+    the two right answers and fails here, with the body.
+    """
+    response = _raw_query(app, **extra)
+    if response.status_code == 400:
+        assert response.text.strip(), (
+            "an empty selection was refused with HTTP 400 and no message, "
+            "so the page has nothing to tell the user")
+        return None
+    assert response.status_code == 200, (
+        f"an empty selection answered HTTP {response.status_code}: "
+        f"{response.text[:300]!r}")
+    return complete_network_result(app, response.json())
 
 
 @pytest.mark.parametrize("excluded,switch", [("F", "useFemale"),
@@ -276,7 +303,7 @@ def test_the_sex_filter_removes_the_sex_it_was_told_to(
             "a user who happens to be filtering by dynasty or address "
             "as well.")
 
-    filtered = response.json()
+    filtered = complete_network_result(app, response.json())
     remaining = [node for node in _nodes(filtered)
                  if node.get("sex") == excluded and node["personId"] != ego]
 
@@ -433,8 +460,10 @@ def test_turning_every_category_off_leaves_no_association_ties(
     user turned off.
     """
     flags = gosource.association_category_flags(layout)
-    answer = _query(app, useKin=False, useNonKin=True,
-                    **{flag: False for flag in flags})
+    answer = _nothing_or_refused(app, useKin=False, useNonKin=True,
+                                 **{flag: False for flag in flags})
+    if answer is None:
+        return              # refused: the other right answer
 
     edges = _edges(answer)
     if edges:
@@ -607,3 +636,131 @@ def test_no_two_categories_return_the_same_association(
             "list every tie they have is drawn, whatever the user "
             f"ticked.  {len(live)} of {len(drivable)} categories "
             "returned anything at all on this subject.")
+
+
+# ---------------------------------------------------------------------------
+# the result tabs: 500-row pages, Load More, sort, Load All
+# ---------------------------------------------------------------------------
+
+#: One numeric sort key per tab, as the page sends it.  Numeric, because
+#: the backend COALESCEs those to 0 before ordering, so the order of the
+#: returned values is checkable without knowing its text collation.
+_NUMERIC_SORT = {"edges": "linkCount", "nodes": "nodeDist",
+                 "agg": "linkCount"}
+
+
+@pytest.fixture
+def wide_network(app: CbdbApp, sqlite_conn):
+    """A depth-1 network bigger than one page, chosen from the data.
+
+    The person with the most association rows -- an input, not a
+    prediction: nothing below depends on how large the network is,
+    only on it being larger than a page, which is asserted.
+    """
+    (person,) = sqlite_conn.execute(
+        "SELECT c_personid FROM ASSOC_DATA GROUP BY c_personid "
+        "ORDER BY COUNT(*) DESC, c_personid LIMIT 1").fetchone()
+    for path, body in WORKING_LIST_RESETS:
+        app.post(path, json=body)
+    app.post("/api/networks/set-person", json={"personId": person})
+    first = app.json("POST", "/api/networks/query", json=_base(app))
+    yield person, first
+    for path, body in WORKING_LIST_RESETS:
+        app.post(path, json=body)
+
+
+def _page(app: CbdbApp, tab: str, **params) -> dict:
+    return app.json("GET", "/api/networks/page", params=dict(tab=tab, **params))
+
+
+def _key(row: dict) -> str:
+    return repr(sorted(row.items()))
+
+
+def test_paging_and_load_all_deliver_every_row_once_in_one_order(
+        app: CbdbApp, wide_network):
+    """The Load All button and Load More, against the declared total.
+
+    Build_20261221 returns the first 500 rows of each tab and a total;
+    Load More asks for the next 500 at an offset, and Load All for every
+    remaining row in one request (the developers' note of 2026-12-21).
+    Three of the application's own answers must then agree: Load All
+    from row 0 is the first page followed by Load All from where it
+    ended; walking the tab 500 at a time gives the same rows in the same
+    order; and a numeric limit above 500 is capped, as the handler says.
+    None of it depends on what the network contains.
+    """
+    person, first = wide_network
+    tabs_over_a_page = 0
+    for records, total_key, tab in NETWORK_TABS:
+        total = first[total_key]
+        everything = _page(app, tab, offset=0, limit="all")
+        assert everything["total"] == total
+        assert len(everything["records"]) == total, (
+            f"Load All on {tab} returned {len(everything['records'])} rows "
+            f"of the {total} the query declared (person {person})")
+        assert first[records] == everything["records"][:len(first[records])], (
+            f"the {tab} tab's first page is not the first rows Load All "
+            f"returns: one of them is ordered differently (person {person})")
+        if total <= NETWORK_PAGE_SIZE:
+            continue
+        tabs_over_a_page += 1
+
+        rest = _page(app, tab, offset=NETWORK_PAGE_SIZE, limit="all")
+        assert first[records] + rest["records"] == everything["records"], (
+            f"first page + Load All from row {NETWORK_PAGE_SIZE} differs from "
+            f"Load All from row 0 on {tab}")
+
+        walked, offset = [], 0
+        while offset < total:
+            chunk = _page(app, tab, offset=offset, limit=NETWORK_PAGE_SIZE)
+            assert len(chunk["records"]) == min(NETWORK_PAGE_SIZE,
+                                                total - offset)
+            walked += chunk["records"]
+            offset += NETWORK_PAGE_SIZE
+        assert walked == everything["records"], (
+            f"Load More, {NETWORK_PAGE_SIZE} at a time, delivers the {tab} "
+            "tab differently from Load All -- a row repeated or skipped "
+            "between pages")
+
+        capped = _page(app, tab, offset=0, limit=NETWORK_PAGE_SIZE * 10)
+        assert len(capped["records"]) == NETWORK_PAGE_SIZE, (
+            f"a numeric limit of {NETWORK_PAGE_SIZE * 10} returned "
+            f"{len(capped['records'])} {tab} rows; only 'all' lifts the cap")
+
+    assert tabs_over_a_page, (
+        f"person {person}'s depth-1 network fits on one page in every tab, "
+        "so paging was not exercised -- choose a wider input")
+
+
+@pytest.mark.parametrize("tab", sorted(_NUMERIC_SORT))
+def test_a_sorted_tab_is_sorted_over_every_row_not_the_loaded_ones(
+        app: CbdbApp, wide_network, tab: str):
+    """Sort, then Load All: the whole tab in order, and nothing lost.
+
+    The note's promise is that sorting is done by the server over all
+    rows, so the page shows rows 1-500 of the full sorted result.  So:
+    each direction's Load All is monotone in the sort key, holds the
+    same rows as the unsorted tab (sorting neither adds nor drops), and
+    its first 500 are what the sorted first page returns.
+    """
+    person, _first = wide_network
+    key = _NUMERIC_SORT[tab]
+    unsorted = Counter(_key(r) for r in
+                       _page(app, tab, offset=0, limit="all")["records"])
+    for direction in ("asc", "desc"):
+        rows = _page(app, tab, offset=0, limit="all", sort=key,
+                     dir=direction)["records"]
+        values = [row[key] for row in rows]
+        ordered = sorted(values, reverse=direction == "desc")
+        assert values == ordered, (
+            f"{tab} sorted {direction} by {key} is out of order over the "
+            f"whole tab (person {person}); first break at row "
+            f"{next(i for i, (a, b) in enumerate(zip(values, ordered)) if a != b)}")
+        assert Counter(_key(r) for r in rows) == unsorted, (
+            f"sorting {tab} by {key} {direction} changed which rows the tab "
+            "holds")
+        page = _page(app, tab, offset=0, sort=key, dir=direction)["records"]
+        assert page == rows[:NETWORK_PAGE_SIZE], (
+            f"the sorted first page of {tab} is not the first "
+            f"{NETWORK_PAGE_SIZE} rows of the sorted tab")
