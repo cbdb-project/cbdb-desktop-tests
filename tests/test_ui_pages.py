@@ -454,6 +454,22 @@ PRECONDITIONS: tuple[Precondition, ...] = (
               "point and enables them once the person's detail has "
               "come back, so this is the user looking somebody up.",
     ),
+    # The Code Tables Look-up form, new in Build_20261221: typing into
+    # the search box is what un-greys Clear.
+    Precondition(
+        page="code_lookup",
+        path="/LookAtCodeTables",
+        interact="""() => {
+          const box = document.getElementById('searchBox');
+          box.value = 'Song';
+          box.dispatchEvent(new Event('input', {bubbles: true}));
+        }""",
+        settle_ms=300,
+        must_enable=("btnClearSearch",),
+        notes="Clear empties the search box, so it is grey while the box "
+              "is; the page listens for 'input' on the box "
+              "(updateClearButton), which is what a keystroke fires.",
+    ),
 )
 
 #: Controls that ship disabled and that no ``Precondition`` above
@@ -635,8 +651,9 @@ def test_every_page_the_build_serves_loads_without_throwing(app: CbdbApp,
     # serving four pages, and this test's whole claim is that *every*
     # page was loaded.  25 on the 2026-09-15 build -- the thirteen form
     # pages, nine pickers, QBE, navigation and logout -- one more than
-    # 2026-09-10, which is bac_picker.
-    assert len(pages) == 25, sorted(pages)
+    # 2026-09-10, which is bac_picker.  26 on Build_20261221, which adds
+    # the Code Tables Look-up form, /LookAtCodeTables.
+    assert len(pages) == 26, sorted(pages)
 
     broken: dict[str, list[str]] = {}
     for path in sorted(pages):
@@ -776,10 +793,13 @@ def test_every_button_is_wired_to_a_function_that_exists(app: CbdbApp,
     # Builder's EN / 繁 / 简, the Places form's All Places (PLC-7), and
     # Status lost its Help button (STA-5).  Build_20261124 added sixteen
     # inline buttons: a Help button (openHelp) on each of the thirteen
-    # translated pages, and Index Address's EN / 繁 / 简.
-    assert (inline, listeners) == (220, 44), (
+    # translated pages, and Index Address's EN / 繁 / 简.  Build_20261221
+    # added nine: the Code Tables Look-up form's seven (Help, EN / 繁 /
+    # 简, Search, Clear, Export Codebook) and Networks' Load More and
+    # Load All, written once each into the markup every paged tab gets.
+    assert (inline, listeners) == (229, 44), (
         f"{inline} buttons are wired with an inline onclick and "
-        f"{listeners} with addEventListener, against 220 and 44.  Only "
+        f"{listeners} with addEventListener, against 229 and 44.  Only "
         "the first kind can be checked here -- a listener's function "
         "need never be global -- so a build that moved them would "
         "shrink this test without failing it")

@@ -52,7 +52,7 @@ from collections import Counter
 
 import pytest
 
-from cbdb_desktop import controls
+from cbdb_desktop import controls, gosource
 from cbdb_desktop.app import CbdbApp
 from cbdb_desktop.defects import KnownShippedDefect
 from cbdb_desktop.exports import (
@@ -67,6 +67,7 @@ from cbdb_desktop.exports import (
     NOT_EXPORTS,
     RAW,
     SINGLE_FILE,
+    STANDALONE_EXPORTS,
     STATUS_FILES,
     TABLE,
     ZIP_MEDIA_TYPE,
@@ -716,6 +717,27 @@ def _export(app: CbdbApp, spec: ExportSpec, payload):
 # the coverage gate
 # ---------------------------------------------------------------------------
 
+def _routes_whose_handler_attaches_a_file(layout, routes) -> set[str]:
+    """API routes whose handler's own body sets ``Content-Disposition``.
+
+    The handler is the function a route registration names
+    (``h.HandleCodebook`` -> ``HandleCodebook``); its body is cut out of
+    the comment-free source by ``_go_functions``.  Only direct setters
+    are found -- one that delegates the header to a helper is not --
+    which is why this widens the name filter rather than replacing it.
+    """
+    bodies: dict[str, str] = {}
+    for source in layout.go_sources():
+        text = _strip_go_comments(
+            source.read_text(encoding="utf-8", errors="replace"))
+        for name, body in _go_functions(text):
+            bodies[name.rsplit(".", 1)[-1]] = body
+    return {route.path for route in routes
+            if route.path.startswith("/api/")
+            and "Content-Disposition" in bodies.get(
+                route.handler.rsplit(".", 1)[-1], "")}
+
+
 def test_every_export_route_is_driven(layout):
     """No registered export endpoint may be absent from the inventory.
 
@@ -731,11 +753,18 @@ def test_every_export_route_is_driven(layout):
     excluding by pattern is how a genuine export gets excluded by
     accident.
     """
-    registered = {route.path for route in all_routes(layout)
+    routes = all_routes(layout)
+    registered = {route.path for route in routes
                   if re.search(r"/(export|save|import)-", route.path)}
     assert registered, "the route scan found no export endpoints at all"
+    # By what the handler does, not only by what the path is called:
+    # Build_20261221's /api/codetables/codebook streams a workbook and
+    # matched no name above.
+    attaching = _routes_whose_handler_attaches_a_file(layout, routes)
+    assert attaching, "no handler sets Content-Disposition: scan is blind"
+    registered |= attaching
 
-    driven = {spec.path for spec in EXPORTS}
+    driven = {spec.path for spec in EXPORTS} | set(STANDALONE_EXPORTS)
     excluded = set(NOT_EXPORTS)
 
     assert excluded <= registered, (
@@ -1212,10 +1241,14 @@ def _strip_go_comments(source: str) -> str:
     blanket ``//[^\\n]*`` strip would also cut into a string containing
     ``//``, so a trailing comment is only removed when it carries no
     quote of its own.
+
+    Now ``gosource.strip_comments``, which knows where strings are and
+    so needs neither of those precautions.  This copy blanked ``/* */``
+    first, and the ``"./Templates/*.html"`` in a ``//`` comment of
+    Build_20261221's networks backend opened a block that hid 580 lines
+    of it from every scan here.
     """
-    source = re.sub(r"/\*.*?\*/", " ", source, flags=re.DOTALL)
-    source = re.sub(r"(?m)^[ \t]*//.*$", "", source)          # doc blocks
-    return re.sub(r"(?m)//[^\n\"'`]*$", "", source)           # safe trailers
+    return gosource.strip_comments(source)
 
 
 
@@ -1548,6 +1581,12 @@ _KNOWN_UNCLOSED_KML = {
 }
 
 
+#: An XML declaration closed on the line that opens it: ``version``
+#: first, then any of ``encoding`` / ``standalone``, then ``?>``.
+_CLOSED_XML_DECL = re.compile(
+    r'<\?xml version="1\.0"(?:\s+(?:encoding|standalone)="[^"]*")*\s*\?>')
+
+
 def test_every_kml_writer_closes_its_xml_declaration(layout):
     """The same defect, found in the source rather than over HTTP.
 
@@ -1581,7 +1620,11 @@ def test_every_kml_writer_closes_its_xml_declaration(layout):
                 # The declaration as it will be written, with Go's
                 # escaping of either quoting style removed.
                 written = line.replace('\\"', '"')
-                if '<?xml version="1.0" encoding="UTF-8"?>' not in written:
+                # Closed, whatever pseudo-attributes it carries: until
+                # Build_20261221 every writer used the one spelling, and
+                # matching that literal reported the codebook's
+                # `standalone="yes"?>` -- closed -- as unclosed.
+                if not _CLOSED_XML_DECL.search(written):
                     broken[f"{source.name}:{name}"] = line.strip()
 
     # Narrowed to the exact signature, then asserted.  Raising on
@@ -2335,3 +2378,14 @@ def test_no_page_offers_an_encoding_choice(layout):
         "these pages offer, or send, an export encoding other than the "
         f"constant 'unicode': {offered}.  The choice was removed in 20261021 "
         "(PLC-6); if it is back, test what each export does with it")
+
+
+@pytest.mark.parametrize("line,closed", [
+    ('<?xml version="1.0" encoding="UTF-8"?>', True),
+    ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', True),
+    ('<?xml version="1.0"?>', True),
+    ('<?xml version="1.0" encoding="UTF-8">', False),   # the 2026-09 shape
+    ('<?xml version="1.0" encoding="UTF-8"', False),
+])
+def test_the_declaration_check_knows_closed_from_unclosed(line, closed):
+    assert bool(_CLOSED_XML_DECL.search(line)) is closed

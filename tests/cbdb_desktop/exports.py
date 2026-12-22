@@ -759,6 +759,25 @@ EXPORTS_BY_KEY = {spec.key: spec for spec in EXPORTS}
 #: The claim is now per entry, and the one that is not driven says so.
 #: The *endpoint* gate in test_zz_controls.py counts it as a gap, which
 #: is where it will be answered.
+#: A workbook (``.xlsx``): a ZIP of SpreadsheetML.
+XLSX = "xlsx"
+
+#: Exports that need no query first and no request body: a GET that
+#: streams one file.  ``ExportSpec`` describes the second half of a
+#: query, and forcing these into it would give every query-driven
+#: export test a form with no query.  So they are listed here, by path,
+#: with what the file is; ``test_exports.py::test_every_export_route_is_
+#: driven`` credits each path, and ``test_code_lookup.py`` requests each
+#: path *from this table*, so nothing is credited that is not sent.
+#:
+#: Build_20261221's codebook is the first, and the gate's name filter
+#: (``/(export|save|import)-``) did not see it: it now also counts any
+#: route whose handler sets a ``Content-Disposition``.
+STANDALONE_EXPORTS: dict[str, str] = {
+    "/api/codetables/codebook": XLSX,
+}
+
+
 NOT_EXPORTS: dict[str, str] = {
     "/api/kinship/import-people":
         "input: fills the working list -- driven in test_stateful_forms.py",

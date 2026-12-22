@@ -51,6 +51,7 @@ here.  Nothing in this module recomputes what the page should display.
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 
@@ -224,6 +225,11 @@ def test_every_page_with_a_language_switch_calls_both_shared_functions(
         "The page loads the shared file and then does not use it")
 
 
+_GUARDED_INITIAL = re.compile(
+    r"""typeof\s+initialDisplayLanguage\s*===?\s*['"]function['"]\s*\?\s*"""
+    r"""initialDisplayLanguage\(\)\s*:\s*['"]\w+['"]""")
+
+
 def test_no_page_still_opens_in_a_language_written_into_it(
         page: str, layout: AppLayout):
     """The thing the feature replaced, and the shape a half-done port leaves.
@@ -238,6 +244,13 @@ def test_no_page_still_opens_in_a_language_written_into_it(
     """
     html = _html(layout, page)
     source = "".join(body for _line, body in _inline(html))
+    # A literal that is only the fallback for the shared file being
+    # absent is not the page's language: Build_20261221's Code Tables
+    # Look-up opens with ``typeof initialDisplayLanguage === 'function' ?
+    # initialDisplayLanguage() : 'english'``, and loads that file.  Whether
+    # it loads it is test_every_page_with_a_language_switch_loads_the_shared_script's
+    # question; what a reader gets is the browser pass's.
+    source = _GUARDED_INITIAL.sub("initialDisplayLanguage()", source)
     written_in = ("'english'", '"english"', "'E'", '"E"',
                   "'traditional'", '"traditional"', "'T'", '"T"',
                   "'simplified'", '"simplified"', "'S'", '"S"')

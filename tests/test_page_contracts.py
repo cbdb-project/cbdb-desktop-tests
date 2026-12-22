@@ -609,7 +609,9 @@ def test_a_filter_the_places_handler_offers_has_a_control_that_can_set_it(
 # Networks autocomplete helpers the same way.)  113 since Build_20261028,
 # whose Code/ is at last the binary's own source and so no longer
 # registers /api/networks/rerun, which the binary dropped in 20261021.
-EXPECTED_API_ROUTES = 113
+# 117 since Build_20261221: /api/networks/page (paging, sort, Load All)
+# and the new Code Tables Look-up form's three /api/codetables/ routes.
+EXPECTED_API_ROUTES = 117
 
 # Empty, and empty is what a clean build looks like.  Twice now an
 # endpoint has been orphaned by a page rework nobody meant to orphan it
@@ -1402,9 +1404,14 @@ def _without_js_comments(source: str) -> str:
     Used before asking whether a body *does* something: a call that has
     been commented out is not a call, and a substring search cannot
     tell the difference.
+
+    The string-aware ``gosource.strip_comments``: the two-regex version
+    it replaces read a ``"/*"`` or an ``http://`` inside a string as a
+    comment (Build_20261221 found the Go twin of that bug).  An
+    unterminated quote -- one inside a regex literal -- ends at its line,
+    so it can at worst leave a comment on that line unblanked.
     """
-    source = re.sub(r"/\*.*?\*/", " ", source, flags=re.DOTALL)
-    return re.sub(r"//[^\n]*", " ", source)
+    return gosource.strip_comments(source)
 
 
 def _regex_literals(source: str) -> list[str]:

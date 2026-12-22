@@ -346,12 +346,13 @@ def test_no_two_forms_declare_the_same_table_differently(go_declarations):
 
     That instance is latent rather than live, which is why it is pinned
     here and not filed as a defect: ``ZZ_KIN_LIST_TMP`` ships in the
-    database with the full 32 columns, so the three-column declaration
+    database with the full 33 columns (32 until Build_20261221 added
+    c_pages to the Kinship declaration), so the three-column declaration
     in the Networks backend is a no-op and nothing is currently broken.
     It would matter on the first database that did *not* already have
     the table -- the Networks form would create it with three columns
     and the Kinship form's queries would then fail on the other
-    twenty-nine.  Worth mentioning to the developers as a one-line
+    thirty.  Worth mentioning to the developers as a one-line
     alignment; not worth a P-band in a report of things users can see.
     """
     disagreements = {}
@@ -375,7 +376,7 @@ def test_no_two_forms_declare_the_same_table_differently(go_declarations):
                 "c_kinrel_root_text", "c_kinrel_root_text_simplified",
                 "c_kinrel_test_text", "c_kinrel_total_raw",
                 "c_kinrel_total_simplified", "c_mar", "c_mar_total",
-                "c_notes", "c_personid", "c_personid_root",
+                "c_notes", "c_pages", "c_personid", "c_personid_root",
                 "c_prior_female", "c_sex", "c_source", "c_source_text",
                 "c_source_text_chn", "c_up", "c_up_total"],
         },

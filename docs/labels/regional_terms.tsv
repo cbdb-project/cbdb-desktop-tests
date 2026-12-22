@@ -62,3 +62,12 @@
 網路	网络	network
 目前	当前	currently (目前啟用 / 当前启用)
 依序	依次	in order, sequentially
+# Added for Build_20261221: the new Code Tables Look-up form and the
+# Networks form's Load All texts, both written on the same convention
+# (Taiwan terms in Traditional, mainland ones in Simplified).
+筆	条	measure word for records, alone ({total} 筆 / {total} 条)
+欄	列	column of a table (中文欄 / 中文列); 列 is a row in Taiwan, see 資料列
+活頁簿	工作簿	workbook, in Excel (Microsoft's zh-TW / zh-CN terms)
+產生	生成	generate (a file)
+當掉	崩溃	crash (a program or browser tab)
+符合的資料	符合的记录	matching records (沒有符合的資料 / 没有符合的记录)

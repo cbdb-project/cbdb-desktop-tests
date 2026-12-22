@@ -72,6 +72,8 @@ def test_the_shipped_source_is_the_source_of_the_shipped_binary(
     ("main.main", None),
     ("main.main.func1", None),
     ("main.glob..func1", None),
+    ("main.map.init.0", None),
+    ("main.map.init.2", None),
     ("type:.eq.main.Record", None),
     ("main..eq.Record", None),
 ])
@@ -126,3 +128,31 @@ def test_the_comparison_reports_both_directions_and_spares_dead_code():
     stale = binary.replace(b"main.helper\x00", b"")
     assert gobinary.compare(stale, _FIXTURE_SOURCE).only_in_source == {
         "helper": "a.go"}
+
+
+def test_a_comment_marker_inside_a_string_or_comment_is_not_a_comment():
+    """The stripper the source reader stands on, against a written answer.
+
+    Build_20261221's networks source carries ``"./Templates/*.html"``
+    inside a ``//`` comment; a stripper that blanked ``/* */`` first
+    read that as the start of a block comment, ran it 580 lines to the
+    next ``*/``, and made this file's gate report two declared functions
+    as present only in the binary.
+    """
+    from cbdb_desktop.gosource import strip_comments
+    source = (
+        '// glob is "./Templates/*.html" here\n'
+        'func kept() {}\n'
+        's := "a /* not a comment"\n'
+        'r := `raw // not a comment either`\n'
+        "c := '\"'\n"
+        'func alsoKept() {} /* real */ func third() {}\n'
+        '// close */ nothing\n'
+        'func last() {}\n')
+    code = strip_comments(source)
+    for name in ("kept", "alsoKept", "third", "last"):
+        assert f"func {name}()" in code
+    assert '"a /* not a comment"' in code
+    assert "`raw // not a comment either`" in code
+    assert "glob is" not in code and "real" not in code \
+        and "close" not in code

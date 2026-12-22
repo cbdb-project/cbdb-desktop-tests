@@ -62,14 +62,15 @@ GLOSSARY_ROWS = 643
 
 #: How many pages offer a choice of language: 11 on the 20261021 build,
 #: 12 on Build_20261028, whose Query Builder gained EN / 繁 / 简, and
-#: 13 on Build_20261124, whose Index Address form did.
+#: 13 on Build_20261124, whose Index Address form did, and 14 on
+#: Build_20261221, whose new Code Tables Look-up form was born with one.
 #: The pages themselves are *derived* from the build at collection time
 #: (``pytest_generate_tests`` below) -- no page name is written here --
 #: and this count is the floor-free check on that derivation: a build
 #: that dropped a page's switch, or a reader that stopped recognising
 #: one, would otherwise shrink every per-page test below to fewer pages
 #: and stay green.
-TRANSLATED_PAGE_COUNT = 13
+TRANSLATED_PAGE_COUNT = 14
 
 
 def pytest_generate_tests(metafunc):
@@ -244,6 +245,10 @@ PAGES_WITHOUT_A_GLOSSARY_FORM = {
     # "Index Address form translation (Nov 9 2026)").  FormLabels has no
     # rows for the Access form it replaces.
     "index_addr": "FormLabels has no rows for the Access index-address form",
+    # New in Build_20261221 (code_lookup_backend.go), translated from the
+    # start.  FormLabels has 29 forms and none of them is a code-table
+    # browser.
+    "code_lookup": "FormLabels has no form for browsing the code tables",
 }
 
 
@@ -596,3 +601,89 @@ def test_the_check_gives_the_same_answer_every_time(layout: AppLayout):
     assert data["coverage"], "the check read no pages"
     assert i18n_report.render_markdown(data) == i18n_report.render_markdown(
         json.loads(outputs[1]))
+
+
+# ---------------------------------------------------------------------------
+# Chinese the language switch cannot reach
+# ---------------------------------------------------------------------------
+
+def _fixed(layout: AppLayout, page: str, *kinds: str) -> list:
+    path = controls.pages(layout)[page]
+    return [lit for lit in i18n.fixed_chinese_literals(
+                page, path.read_text(encoding="utf-8", errors="replace"))
+            if lit.kind in kinds]
+
+
+def _listing(found) -> str:
+    return "\n".join(f"  line {lit.line}: {lit.text!r} "
+                     f"({lit.traditional_only})" for lit in found)
+
+
+def test_no_page_writes_a_traditional_only_phrase_the_switch_cannot_reach(
+        page, layout: AppLayout):
+    """Text a page writes for its reader from a literal, not a table.
+
+    The browser pass above reads a page before any query, and most of a
+    page's own Chinese is written after one.  The filter summaries --
+    `` [多選]`` and `` [全部所濾]`` after a place name, Office's ``(搜尋)``
+    -- come from string literals no translation table names, so a
+    reader who chose 简 gets them in Traditional.  Read from the source
+    (``i18n.fixed_chinese_literals``), so it needs no query and names
+    each line; ``kind`` sets aside grid headers and data values, which
+    the test below covers.
+    """
+    found = _fixed(layout, page, i18n.PHRASE)
+    if found:
+        raise KnownShippedDefect(
+            f"{page}: {len(found)} phrase(s) the page writes from a string "
+            "literal outside its translation tables, in characters that "
+            "exist only in Traditional, so 简 cannot show them in "
+            "Simplified:\n" + _listing(found))
+
+
+def test_no_grid_header_is_written_in_traditional_only(
+        page, layout: AppLayout):
+    """The result grids' Chinese column names, and values written into rows.
+
+    Every result grid pairs an English column with a Chinese one --
+    Source / 出處, AddrName / 指數地址 -- and translates neither; the
+    Chinese header heads a column of CBDB's own text, which is
+    Traditional.  Measured separately from the phrases above because it
+    is a convention rather than an oversight, and the maintainer ruled
+    on it separately (2026-12-22).  Build_20261221's Texts page is the
+    first to draw one before a query (its static header gained 出處),
+    which is how the screen check first saw the species.
+    """
+    found = _fixed(layout, page, i18n.HEADER, i18n.DATA)
+    if found:
+        raise KnownShippedDefect(
+            f"{page}: {len(found)} grid header(s) or row value(s) written "
+            "in characters that exist only in Traditional, whatever "
+            "language the reader chose:\n" + _listing(found))
+
+
+def test_the_fixed_literal_reader_knows_a_table_and_a_comment_from_code():
+    """The reader above, against a page small enough to know the answer."""
+    html = """<html><body><button onclick="setLanguage('simplified')">简</button>
+<script>
+const T = {
+  english:     {source: 'Source'},
+  traditional: {source: '出處'},
+  simplified:  {source: '出处'},
+};
+// a comment saying 出處 is not drawn
+const re = /['"]/;
+function header() {
+  return sortTh('出處', 'sourceChn') + "<th>姓名</th>" + '[多選]';
+  row.relChn = '多項';
+  const cols = [{key: 'relChn', label: '關係'},
+                ['相關人', 'nodeNameChn']];
+}
+// relChn '多項' in a comment after the regex above is not code
+</script></body></html>"""
+    found = [(lit.line, lit.text, lit.kind) for lit in
+             i18n.fixed_chinese_literals("fixture", html)]
+    # 姓名 is the same in both scripts; the table's 出處 is the table's.
+    assert found == [(11, "出處", i18n.HEADER), (11, "[多選]", i18n.PHRASE),
+                     (12, "多項", i18n.DATA), (13, "關係", i18n.HEADER),
+                     (14, "相關人", i18n.HEADER)], found

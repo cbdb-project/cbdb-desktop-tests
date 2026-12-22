@@ -46,8 +46,19 @@ written down, in ``test_build_provenance.py``):
   ``.gowrapN``, ``-rangeN`` -- and count as the parent;
 * generic instantiations ``f[...]`` count as ``f``;
 * what the compiler writes for every program -- ``init``, ``init.N``,
-  ``inittasks``, ``main``, the ``glob.`` initialisers, the type-equality
-  helpers (``..eq.``) -- is nothing anyone declared, and is dropped.
+  ``inittasks``, ``main``, the ``glob.`` initialisers, the
+  ``map.init.N`` initialisers of package-level map literals (first
+  seen in Build_20261221), the type-equality helpers (``..eq.``) -- is
+  nothing anyone declared, and is dropped.
+
+**One asymmetry the name table does not honour:** a leaf small enough
+to be inlined into a branch-free instruction can leave no inline-tree
+entry, and then no name.  Build_20261221's ``linkStyle`` (four lines,
+one caller) is the case: absent from ``cbdb.exe``, and its effect --
+style 2 on exactly the linked cells of the codebook's Contents sheet --
+present in what the binary writes.  ``INLINED_AWAY`` lists each such
+name with the observation that cleared it, and only that name; a
+second one is a new question, not a precedent.
 """
 from __future__ import annotations
 
@@ -70,6 +81,16 @@ _WRAPPER = re.compile(
 #: source declares them -- the compiler writes them.
 _COMPILER_MADE = frozenset({"init", "inittasks", "main", "glob"})
 
+#: ``{source function: what showed the binary has its behaviour}`` --
+#: declared and called, absent from the name table because inlining
+#: left no trace of it.  Each was checked by driving the binary, not
+#: by reasoning about the compiler.
+INLINED_AWAY = {
+    "linkStyle": "Build_20261221: GET /api/codetables/codebook styles "
+                 "the 34 hyperlinked Contents cells s=2 and no other "
+                 "cell, which is linkStyle's whole effect",
+}
+
 
 def normalise(symbol: str) -> str | None:
     """A binary symbol as the declared name it belongs to, or ``None``."""
@@ -86,7 +107,7 @@ def normalise(symbol: str) -> str | None:
         name = stripped
     name = re.sub(r"(?:\.\d+)+$", "", name)         # init.0, init.1
     name = name.rstrip(".")
-    if name.startswith("glob."):
+    if name.startswith(("glob.", "map.init")):
         return None
     method = re.fullmatch(r"\(\*?([A-Za-z_]\w*)\)\.([A-Za-z_]\w*)", name)
     if method:
@@ -178,7 +199,7 @@ def compare(exe_bytes: bytes, sources: dict[str, str]) -> Comparison:
     return Comparison(
         only_in_binary=sorted(in_binary - set(decl.functions)),
         only_in_source={n: decl.functions[n] for n in missing
-                        if n in decl.referenced},
+                        if n in decl.referenced and n not in INLINED_AWAY},
         dropped_as_unused=[n for n in missing if n not in decl.referenced],
         compared=len(in_binary & set(decl.functions)))
 

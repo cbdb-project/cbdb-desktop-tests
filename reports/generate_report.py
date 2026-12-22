@@ -312,6 +312,11 @@ COVERAGE: tuple[tuple[str, str, str], ...] = (
     ("test_cross_form_channel.py",
      "Passing a result from one form to another",
      "The stored-person list: what one form stores, another recalls"),
+    ("test_code_lookup.py",
+     "The Code Tables Look-up form",
+     "Every code table it lists: counted as the database holds it, "
+     "delivered page by page, sorted, searched, and written whole to "
+     "the codebook workbook"),
     ("test_assoc_pairs.py",
      "The Association Pairs form's intermediaries",
      "That every person a 2-node query reports lies on a path between "
@@ -425,6 +430,9 @@ COVERAGE_ZH: dict[str, tuple[str, str]] = {
     "test_cross_form_channel.py": ("在表單之間傳遞查詢結果",
                                   "已儲存人物清單：一個表單存入的，"
                                   "另一個表單取回的"),
+    "test_code_lookup.py": ("代碼表查詢表單",
+                            "列出的每一個代碼表：筆數與資料庫一致、逐頁送達、"
+                            "排序、搜尋，並完整寫入代碼手冊活頁簿"),
     "test_assoc_pairs.py": ("關係人配對表單的中介人物",
                             "二節點查詢回報的每一個人，都位於兩位起點人物"
                             "之間的路徑上——依回應本身的網絡判斷，"

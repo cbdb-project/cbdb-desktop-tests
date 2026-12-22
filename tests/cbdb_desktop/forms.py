@@ -412,3 +412,57 @@ WORKING_LIST_RESETS: tuple[tuple[str, dict], ...] = (
 #: Storing an empty list is how the forms that overwrite silently empty
 #: the one global store.  There is no "clear" for it.
 STORE_RESET = ("/api/places/store-person-ids", {"personIds": []})
+
+
+# ---------------------------------------------------------------------------
+# The Networks result, whole
+# ---------------------------------------------------------------------------
+
+#: Rows of each Networks tab the query returns itself (``networkPageSize``
+#: in the backend, ``NET_PAGE_SIZE`` in the page: the developers' note of
+#: 2026-12-21 says to keep the two equal).  500 in Build_20261221, the
+#: first build this suite saw paging in (the note dates it Dec 18, at
+#: 100 rows); before that the query returned every row.
+NETWORK_PAGE_SIZE = 500
+
+#: ``(records key, total key, tab for /api/networks/page)``.
+NETWORK_TABS = (("edgeRecords", "edgeTotal", "edges"),
+                ("nodeRecords", "nodeTotal", "nodes"),
+                ("aggRecords", "aggTotal", "agg"))
+
+
+def complete_network_result(app, payload: dict) -> dict:
+    """A Networks query's answer with every tab's rows, not the first page.
+
+    Since Build_20261221 ``/api/networks/query`` returns the first
+    ``NETWORK_PAGE_SIZE`` rows of each tab plus each tab's total, and the
+    page fetches the rest through ``/api/networks/page``.  A test that
+    judges ``edgeRecords`` as returned is judging a sample on any network
+    larger than a page -- a filter that leaked from row 501 on would pass
+    -- so every reader of a whole result goes through here.
+
+    It fetches the rest with ``limit=all`` (the Load All button) from
+    where the first page ended, and asserts what the page relies on: the
+    first page is exactly ``min(total, page size)`` rows, the rest agrees
+    on the total, and together they are the total.  Mutates and returns
+    ``payload``.
+    """
+    for records, total_key, tab in NETWORK_TABS:
+        rows, total = payload[records], payload[total_key]
+        assert len(rows) == min(total, NETWORK_PAGE_SIZE), (
+            f"the Networks query returned {len(rows)} {tab} rows with a "
+            f"{tab} total of {total}; the first page should be "
+            f"min(total, {NETWORK_PAGE_SIZE})")
+        if total > len(rows):
+            rest = app.json("GET", "/api/networks/page", params={
+                "tab": tab, "offset": len(rows), "limit": "all"})
+            assert rest["total"] == total, (
+                f"/api/networks/page says the {tab} tab has "
+                f"{rest['total']} rows; the query that filled it said "
+                f"{total}")
+            rows = rows + rest["records"]
+        assert len(rows) == total, (
+            f"the first page and Load All together hold {len(rows)} {tab} "
+            f"rows; the declared total is {total}")
+        payload[records] = rows
+    return payload

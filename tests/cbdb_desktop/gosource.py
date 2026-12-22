@@ -55,9 +55,47 @@ def strip_comments(source: str) -> str:
     So that a table or a function named in prose -- a TODO, a comment
     explaining what a handler used to do -- is not read as a use of it.
     Offsets are not preserved; nothing here needs them.
+
+    One pass, left to right, knowing where strings are -- not two
+    regexes.  The two-regex version blanked ``/* ... */`` first, so the
+    ``"./Templates/*.html"`` in a ``//`` comment of Build_20261221's
+    ``networks_form_backend.go`` opened a block "comment" that ran 580
+    lines to the next ``*/``, and the provenance gate reported
+    ``SetupNetworksRoutes`` -- declared in plain sight -- as a function
+    only the binary had.  The same scan would blank code after a
+    ``"/*"`` inside a string.  Strings follow Go: ``"..."`` and
+    ``'...'`` with backslash escapes, ``` `...` ``` raw.  The pages'
+    JavaScript is also passed through here; a quote inside one of its
+    regex literals can at worst leave a comment unblanked, never blank
+    code.
     """
-    source = re.sub(r"/\*.*?\*/", " ", source, flags=re.DOTALL)
-    return re.sub(r"//[^\n]*", " ", source)
+    out: list[str] = []
+    i, n, start = 0, len(source), 0
+    while i < n:
+        c = source[i]
+        if c in "\"'`":
+            j = i + 1
+            while j < n and source[j] != c:
+                if c != "`" and source[j] == "\\":
+                    j += 1
+                elif c != "`" and source[j] == "\n":
+                    break               # an unterminated literal ends here
+                j += 1
+            i = j + 1
+        elif source.startswith("//", i):
+            out.append(source[start:i])
+            j = source.find("\n", i)
+            i = start = n if j < 0 else j
+            out.append(" ")
+        elif source.startswith("/*", i):
+            out.append(source[start:i])
+            j = source.find("*/", i + 2)
+            i = start = n if j < 0 else j + 2
+            out.append(" ")
+        else:
+            i += 1
+    out.append(source[start:])
+    return "".join(out)
 
 
 def struct_body(source: str, struct_name: str) -> str | None:

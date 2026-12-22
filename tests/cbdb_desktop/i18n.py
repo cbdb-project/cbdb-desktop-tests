@@ -626,7 +626,12 @@ def _blank_comments(text: str) -> str:
             if c == "\\":
                 i += 2
                 continue
-            if c == quote:
+            # A '...' or "..." string cannot span a line, so one still
+            # open at a newline was never a string -- a quote inside a
+            # regex literal, usually.  Without this the walk stayed "in a
+            # string" until the next matching quote, and Places' comment
+            # `relChn '多項'` (Build_20261221) was read as code.
+            if c == quote or (c == "\n" and quote != "`"):
                 quote = None
             i += 1
             continue
@@ -819,6 +824,107 @@ _LANGUAGE_SWITCH = re.compile(
 def has_language_switch(html: str) -> bool:
     """Whether a page offers the reader a choice of language."""
     return bool(_LANGUAGE_SWITCH.search(html))
+
+
+#: A JavaScript string literal on one line (``'...'``, ``"..."``), or a
+#: template literal (`` `...` ``), which may span lines.
+_JS_STRING = re.compile(
+    r"""'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`""")
+
+
+#: What a fixed literal is, read from the code just before it.
+#: ``header``: a result grid's column name -- ``sortTh('出處', ...)``,
+#: ``'<th>親屬關係</th>'``, ``{key: 'relChn', label: '關係'}``.  Every
+#: grid pairs an English column with a Chinese one and translates
+#: neither (the maintainer's ruling of 2026-12-22 accepts that).
+#: ``data``: a value written into a result row, ``row.relChn = '多項'``,
+#: which sits in a Chinese data column beside CBDB's own text.
+#: ``phrase``: anything else -- the filter summaries (`` [多選]``), the
+#: search prefixes (``(搜尋) ``), a placeholder name; text the page
+#: writes for the reader, which the switch should reach.
+HEADER, DATA, PHRASE = "header", "data", "phrase"
+
+_BEFORE_HEADER = re.compile(r"(?:\bsortTh\(|\blabel\s*:)\s*$")
+_BEFORE_DATA = re.compile(r"\brow\.\w+\s*=\s*$")
+#: Networks' column lists: ``['相關人姓名', 'nodeNameChn'],`` -- a label
+#: paired with the field it heads.
+_COLUMN_PAIR = (re.compile(r"\[\s*$"),
+                re.compile(r"""^\s*,\s*['"][A-Za-z_]\w*['"]\s*\]"""))
+
+
+@dataclass(frozen=True)
+class FixedLiteral:
+    """Chinese in a page's script that no translation table holds."""
+
+    page: str
+    line: int
+    text: str
+    #: The characters every conversion to Simplified changes.
+    traditional_only: str
+    #: ``HEADER``, ``DATA`` or ``PHRASE``.
+    kind: str = PHRASE
+
+
+def _kind_of(literal: str, before: str, after: str) -> str:
+    if ("<th" in literal or _BEFORE_HEADER.search(before)
+            or (_COLUMN_PAIR[0].search(before)
+                and _COLUMN_PAIR[1].match(after))):
+        return HEADER
+    if _BEFORE_DATA.search(before):
+        return DATA
+    return PHRASE
+
+
+def fixed_chinese_literals(page: str, html: str) -> list[FixedLiteral]:
+    """String literals in a page's scripts, outside its translation
+    tables, holding characters that exist only in Traditional.
+
+    The pages build their result grids and their filter summaries in
+    JavaScript, after a query, from literals such as ``sortTh('出處',
+    ...)`` and ``' [多選]'``.  The language switch rewrites only what a
+    translation table names, so whatever such a literal says is what a
+    Simplified reader sees -- and the browser pass in
+    ``test_translations.py`` reads the screen *before* any query, where
+    most of these have not been drawn yet.  This is the source half of
+    that check (operating principle 9), and it says nothing about
+    whether a literal is a label or a data value: that is read per
+    literal, from the line it names.
+
+    Comments are blanked first, and each translation table's whole
+    object literal is excluded -- only an object ``translation_tables``
+    reads labels from, by the same parse.
+    """
+    blanked = _blank_comments_in_scripts(html)
+    out: list[FixedLiteral] = []
+    for script in _SCRIPT.finditer(blanked):
+        start, body = script.start("body"), script.group("body")
+        tables = []
+        for decl in _DECLARATION.finditer(body):
+            cur = _Cursor(body, decl.end() - 1)
+            try:
+                obj = _object(cur)
+            except (_Unparsable, IndexError, ValueError):
+                continue
+            # Only an object the translation check reads as a table: a
+            # column list (`{key: 'relChn', label: '關係'}`) parses as an
+            # object too, and is exactly what this is looking for.
+            if _labels_from(page, decl.group("name"), obj, blanked,
+                            start + decl.start(), start + cur.pos):
+                tables.append((decl.start(), cur.pos))
+        for literal in _JS_STRING.finditer(body):
+            if any(a <= literal.start() < b for a, b in tables):
+                continue
+            bad = wrong_script(literal.group(), "simplified")
+            if bad:
+                line_start = body.rfind("\n", 0, literal.start()) + 1
+                line_end = body.find("\n", literal.end())
+                out.append(FixedLiteral(
+                    page, blanked.count("\n", 0, start + literal.start()) + 1,
+                    literal.group()[1:-1], "".join(bad),
+                    _kind_of(literal.group(),
+                             body[line_start:literal.start()],
+                             body[literal.end():line_end])))
+    return out
 
 
 # ---------------------------------------------------------------------------

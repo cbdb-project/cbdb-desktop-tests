@@ -122,6 +122,11 @@ for _page in ("association_pairs", "associations", "browser", "entry",
               "places", "qbe", "status", "texts"):
     EXPECTED_BUTTONS[_page] += 1
 EXPECTED_BUTTONS["index_addr"] += 3
+#: Build_20261221: the new Code Tables Look-up form (Help, EN / 繁 / 简,
+#: Search, Clear, Export Codebook), and the Networks result tabs' Load
+#: More and Load All, which the page writes into each paged tab.
+EXPECTED_BUTTONS["code_lookup"] = 7
+EXPECTED_BUTTONS["networks"] += 2
 
 #: How many distinct ``/api/`` endpoints the shipped pages can reach.
 #: Pinned so that the gate below cannot certify coverage of a reachable
@@ -143,7 +148,10 @@ EXPECTED_BUTTONS["index_addr"] += 3
 #
 # 104 on 20261021: the Networks page no longer mentions
 # /api/networks/rerun, removed with its button (NET-4).
-EXPECTED_REACHABLE_ENDPOINTS = 104
+#
+# 108 on Build_20261221: /api/networks/page (Load More, sort, Load All)
+# and the Code Tables Look-up form's /api/codetables/{list,data,codebook}.
+EXPECTED_REACHABLE_ENDPOINTS = 108
 
 #: Endpoints the pages can reach that this suite deliberately does not
 #: request, with the reason.  Every entry is a decision; the gate
