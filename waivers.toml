@@ -161,7 +161,8 @@ agreed_on = 2026-10-29
 # same on ten pages.  The maintainer ruled on 2026-12-22 to accept the
 # headers (and Places' 多項, a value written into a Chinese data column)
 # as the grids' convention, and to report the reader-facing phrases --
-# [多選], [全部所濾], (搜尋) -- which are filed, not waived.
+# [多選], [全部所濾], (搜尋).  Those were filed, and the developers
+# declined them on 2026-12-23; they are waived in their own section below.
 
 [test_no_grid_header_is_written_in_traditional_only]
 params    = ["association_pairs", "associations", "entry", "group_data", "kinship", "networks", "office", "places", "status", "texts"]
@@ -178,3 +179,53 @@ reason    = "The same agreement, seen on screen: the Texts page's static result 
 reason_zh = "同一項協商，在畫面上看到的情形：典籍頁面在查詢前顯示的結果表頭有「出處」欄名（Build_20261221 新增）。"
 agreed_by = "maintainer"
 agreed_on = 2026-12-22
+
+
+# --- The pickers' fixed Traditional phrases --------------------------------
+#
+# Seven forms append a fixed Traditional marker -- [多選], [全部所濾],
+# (全部搜尋), (搜尋), [輸入的人名] -- to what a picker hands back, and the
+# 简 switch cannot reach it.  Filed in the Build_20261221 report; the
+# developers declined it on 2026-12-23, likening it to a picked name such
+# as 蘇軾 arriving in Traditional.  The likeness is loose -- a name is
+# CBDB's data, a marker is the page's own text -- but the cost is
+# cosmetic, and the maintainer agreed to leave it.  Tolerated, not
+# skipped: the source check still runs, so a build that translates the
+# markers reports an unexpected pass and this entry is retired.
+
+[test_no_page_writes_a_traditional_only_phrase_the_switch_cannot_reach]
+params    = ["associations", "entry", "networks", "office", "places", "status", "texts"]
+raises    = "KnownShippedDefect"
+reason    = "Agreed 2026-12-23: the developers will not translate the fixed markers the pickers' results carry ([多選], [全部所濾], (搜尋) and the like); under 简 they stay Traditional, which is cosmetic for our readers."
+reason_zh = "2026-12-23 協商：開發者不打算翻譯選取器結果所附的固定標記（[多選]、[全部所濾]、(搜尋) 等）；選「简」時這些標記仍為繁體，對我們的讀者只是外觀問題。"
+agreed_by = "maintainer"
+agreed_on = 2026-12-23
+
+
+# --- A working build's database and tree, until the real distribution -------
+#
+# Build_20261221 shipped a database copied forward rather than rebuilt,
+# so it carries a Networks session in its scratch tables, and its tree
+# carries five dated working copies.  The developers answered on
+# 2026-12-23 that they copy cbdb.db over when a structure changes and
+# that the actual distribution will start from a clean database.
+#
+# Tolerated with an expiry, never skipped: these two tests are the only
+# check that the distribution really is clean, so they keep running, and
+# past the expiry a build still carrying either goes red again.
+
+[test_a_fresh_install_starts_with_no_working_state]
+raises    = "KnownShippedDefect"
+reason    = "Agreed 2026-12-23: interim builds copy cbdb.db forward instead of regenerating it; the developers will ship the actual distribution from a clean database.  Expires so that a distribution still carrying a session is reported."
+reason_zh = "2026-12-23 協商：過渡版本沿用舊的 cbdb.db，而非重新產生；開發者表示正式發行版會從乾淨的資料庫開始。設有到期日，以便正式發行版若仍帶著查詢工作狀態，仍會被報告。"
+agreed_by = "maintainer"
+agreed_on = 2026-12-23
+expires   = 2027-03-01
+
+[test_the_distribution_ships_no_dated_working_copies]
+raises    = "KnownShippedDefect"
+reason    = "The same agreement: dated working copies in an interim build's tree are left alone until the actual distribution, which must ship without them.  Expires for the same reason."
+reason_zh = "同一項協商：過渡版本目錄中帶日期的工作副本暫不處理，但正式發行版不得包含這些檔案。基於同樣理由設有到期日。"
+agreed_by = "maintainer"
+agreed_on = 2026-12-23
+expires   = 2027-03-01

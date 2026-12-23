@@ -50,8 +50,9 @@ a report they can act on.
 
 **Current state: 1688 tests collected against
 `CBDB-Desktop_Build_20261221.7z`** (assessed 2026-12-22; last canonical
-run: 1468 passed, 9 failed -- the three filed findings -- 180 skipped,
-31 waived; endpoint coverage 108 of 108, nothing excused).  That build's 7z carries a
+run, 2026-12-23: 1468 passed, 0 failed, 180 skipped, 40 waived -- the
+three filed findings among them, waived that day after the developers
+answered; endpoint coverage 108 of 108, nothing excused).  That build's 7z carries a
 rebuilt `cbdb.exe` with the Kinship zero-limit fix -- and `dist/` beside
 it was *not* refreshed (still 2026-11-24), so "check the dist binary"
 means first checking which of the two is newer.  It added a form no
