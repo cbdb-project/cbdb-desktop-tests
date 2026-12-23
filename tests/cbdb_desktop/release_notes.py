@@ -345,7 +345,10 @@ def _sha256(path: Path) -> str:
 
 def _write_if_changed(path: Path, text: str) -> bool:
     data = text.encode("utf-8")
-    if path.is_file() and path.read_bytes() == data:
+    # A checkout with core.autocrlf turns the committed LF into CRLF; that
+    # is the same note, and rewriting it would only flag the file as
+    # modified in git status after every run.
+    if path.is_file() and path.read_bytes().replace(b"\r\n", b"\n") == data:
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
